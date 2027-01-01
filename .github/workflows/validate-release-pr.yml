@@ -22,15 +22,18 @@ jobs:
         run: |
           set -euo pipefail
 
-          while IFS= read -r file; do
-            [[ -z "$file" ]] && continue
+          while IFS= read -r -d '' status && IFS= read -r -d '' file; do
+            # Allow only the deletion of the retired root bot configuration.
+            if [[ "$status" == D && "$file" == "renovate.json" ]]; then
+              continue
+            fi
             if [[ ! "$file" =~ ^\.github/ ]]; then
               echo "Maintenance PRs may only change .github/* files. Unexpected file: $file"
               exit 1
             fi
-          done < <(git diff --name-only origin/main...HEAD)
+          done < <(git diff --no-renames --name-status -z origin/main...HEAD)
 
-          echo "Branch ${{ github.head_ref }} is not a generated release branch; artifact mirror files are unchanged."
+          echo "Maintenance PR leaves release artifacts unchanged."
 
       - name: Test release note extraction
         if: ${{ !startsWith(github.head_ref, 'release/code-scan-action-v') }}
@@ -70,13 +73,12 @@ jobs:
             exit 1
           fi
 
-          while IFS= read -r file; do
-            [[ -z "$file" ]] && continue
+          while IFS= read -r -d '' status && IFS= read -r -d '' file; do
             if [[ ! "$file" =~ ^(action\.yml|README\.md|CHANGELOG\.md|\.release-source\.json|dist(/.*)?)$ ]]; then
               echo "Unexpected generated release file: $file"
               exit 1
             fi
-          done < <(git diff --name-only origin/main...HEAD)
+          done < <(git diff --no-renames --name-status -z origin/main...HEAD)
 
           source_dir="$RUNNER_TEMP/promptfoo-source"
           expected_dir="$RUNNER_TEMP/code-scan-action-expected"
